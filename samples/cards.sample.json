@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "term": "ephemeral",
+    "definition": "Lasting for a very short time.",
+    "keywords": ["brief", "temporary"]
+  },
+  {
+    "id": 2,
+    "term": "meticulous",
+    "definition": "Showing great attention to detail; very careful and precise.",
+    "keywords": ["careful", "precise"]
+  },
+  {
+    "id": 3,
+    "term": "resilient",
+    "definition": "Able to recover quickly from difficulties.",
+    "keywords": ["tough", "adaptable"]
+  }
+]
