@@ -13,7 +13,7 @@
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
 | 1 | FastAPI 기본 구조, `/health`, 테스트, CI | ✅ |
-| 2 | 카드 스키마 정의와 Pydantic 검증 | ⏳ |
+| 2 | 카드 스키마 정의와 Pydantic 검증 | ✅ |
 | 3 | PostgreSQL 적재 | ⏳ |
 | 4 | 퀴즈 API | ⏳ |
 | 5 | FSRS 기반 복습 스케줄링 | ⏳ |
@@ -33,13 +33,18 @@ pytest
 ## 데이터
 
 - 실제 학습 데이터는 `data/` 폴더에 두며, `.gitignore`로 레포에서 제외합니다.
-- 형식 예시는 `samples/cards.sample.json`(일반 영어 단어 카드 3개)을 참고하세요.
+- 형식 예시는 `samples/cards.sample.json`, `samples/cards.sample.csv`(일반 영어 단어 카드 3개)를 참고하세요.
+- CSV 열: `id, term, definition, keywords` (keywords는 `;`로 구분)
+- `load_cards_csv()`는 행마다 검증해서, 통과한 카드와 실패한 행(행 번호·이유)을 나눠 돌려줍니다. 빈 값·공백만 있는 필드와 중복 id는 실패로 분류됩니다.
 
 ## 구조
 
 ```
 app/main.py                 FastAPI 앱, GET /health
+app/cards.py                Card 모델(Pydantic), CSV 로더
 tests/test_health.py        TestClient 기반 테스트
+tests/test_cards.py         카드 검증 테스트
 samples/cards.sample.json   샘플 카드
+samples/cards.sample.csv    샘플 카드 (CSV)
 .github/workflows/ci.yml    push / PR 시 pytest 실행
 ```
