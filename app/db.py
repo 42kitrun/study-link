@@ -1,0 +1,80 @@
+"""PostgreSQL storage for validated cards.
+
+Only cards that pass ``load_cards_csv`` are written. Writes use
+``INSERT ... ON CONFLICT (id) DO UPDATE`` (upsert), so running the same
+load again updates existing rows instead of creating duplicates.
+"""
+
+import os
+from collections.abc import Sequence
+from pathlib import Path
+
+from sqlalchemy import Engine, Text, create_engine
+from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.cards import Card, LoadResult, load_cards_csv
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class CardRecord(Base):
+    __tablename__ = "cards"
+
+    # ids come from the source data, so the database must not generate them
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    term: Mapped[str] = mapped_column(Text)
+    definition: Mapped[str] = mapped_column(Text)
+    keywords: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+
+    def __repr__(self) -> str:
+        return f"CardRecord(id={self.id!r}, term={self.term!r})"
+
+
+def get_engine(url: str | None = None) -> Engine:
+    """Create an engine from ``url`` or the ``DATABASE_URL`` environment variable.
+
+    Example: ``postgresql+psycopg://postgres:postgres@localhost:5432/study_link``
+    """
+    return create_engine(url or os.environ["DATABASE_URL"])
+
+
+def create_tables(engine: Engine) -> None:
+    Base.metadata.create_all(engine)
+
+
+def upsert_cards(engine: Engine, cards: Sequence[Card]) -> int:
+    """Insert cards, or update the row when the id already exists.
+
+    Runs in one transaction: either every card is written or none is.
+    Returns the number of cards written.
+    """
+    if not cards:
+        return 0
+
+    stmt = insert(CardRecord).values([card.model_dump() for card in cards])
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[CardRecord.id],
+        set_={
+            "term": stmt.excluded.term,
+            "definition": stmt.excluded.definition,
+            "keywords": stmt.excluded.keywords,
+        },
+    )
+
+    with engine.begin() as conn:
+        conn.execute(stmt)
+
+    return len(cards)
+
+
+def import_cards_csv(path: str | Path, engine: Engine) -> LoadResult:
+    """Validate a CSV file and upsert only the valid cards.
+
+    Invalid rows are returned in ``errors`` and are not written.
+    """
+    result = load_cards_csv(path)
+    upsert_cards(engine, result.cards)
+    return result
