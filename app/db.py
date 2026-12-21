@@ -1,19 +1,30 @@
-"""PostgreSQL storage for validated cards.
+"""SQLite storage for validated cards.
 
 Only cards that pass ``load_cards_csv`` are written. Writes use
 ``INSERT ... ON CONFLICT (id) DO UPDATE`` (upsert), so running the same
 load again updates existing rows instead of creating duplicates.
+
+The database is chosen by URL, so moving to PostgreSQL later only means
+changing ``DATABASE_URL`` (and installing a driver such as psycopg).
 """
 
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from sqlalchemy import Engine, Text, create_engine
-from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy import JSON, Engine, Text, create_engine
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.cards import Card, LoadResult, load_cards_csv
+
+DEFAULT_DATABASE_URL = "sqlite:///study_link.db"
+
+# Both dialects support INSERT ... ON CONFLICT with the same API
+_UPSERT_INSERTS: dict[str, Callable] = {
+    "sqlite": sqlite.insert,
+    "postgresql": postgresql.insert,
+}
 
 
 class Base(DeclarativeBase):
@@ -27,18 +38,15 @@ class CardRecord(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     term: Mapped[str] = mapped_column(Text)
     definition: Mapped[str] = mapped_column(Text)
-    keywords: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
 
     def __repr__(self) -> str:
         return f"CardRecord(id={self.id!r}, term={self.term!r})"
 
 
 def get_engine(url: str | None = None) -> Engine:
-    """Create an engine from ``url`` or the ``DATABASE_URL`` environment variable.
-
-    Example: ``postgresql+psycopg://postgres:postgres@localhost:5432/study_link``
-    """
-    return create_engine(url or os.environ["DATABASE_URL"])
+    """Create an engine from ``url``, ``DATABASE_URL``, or the local SQLite file."""
+    return create_engine(url or os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL))
 
 
 def create_tables(engine: Engine) -> None:
@@ -54,6 +62,7 @@ def upsert_cards(engine: Engine, cards: Sequence[Card]) -> int:
     if not cards:
         return 0
 
+    insert = _UPSERT_INSERTS[engine.dialect.name]
     stmt = insert(CardRecord).values([card.model_dump() for card in cards])
     stmt = stmt.on_conflict_do_update(
         index_elements=[CardRecord.id],

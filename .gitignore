@@ -1,6 +1,10 @@
 # Real study data stays out of the repository
 data/
 
+# Local SQLite database files
+*.db
+*.sqlite3
+
 # Python
 __pycache__/
 *.py[cod]

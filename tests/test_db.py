@@ -1,10 +1,5 @@
-"""Load tests against a real PostgreSQL database.
+"""Load tests against a real SQLite database file in pytest's tmp_path."""
 
-Set ``DATABASE_URL`` to run them (CI starts a PostgreSQL service container).
-Without it they are skipped, so ``pytest`` still works without a database.
-"""
-
-import os
 from pathlib import Path
 
 import pytest
@@ -12,23 +7,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.cards import Card
-from app.db import Base, CardRecord, get_engine, import_cards_csv, upsert_cards
+from app.db import CardRecord, create_tables, get_engine, import_cards_csv, upsert_cards
 
 SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "cards.sample.csv"
 
-pytestmark = pytest.mark.skipif(
-    "DATABASE_URL" not in os.environ,
-    reason="DATABASE_URL is not set",
-)
-
 
 @pytest.fixture
-def engine():
-    engine = get_engine()
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+def engine(tmp_path):
+    engine = get_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    create_tables(engine)
     yield engine
-    Base.metadata.drop_all(engine)
     engine.dispose()
 
 

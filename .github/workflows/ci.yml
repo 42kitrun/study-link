@@ -13,21 +13,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    # PostgreSQL service container for the database tests
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: study_link
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
     steps:
       - uses: actions/checkout@v6
       - name: Set up Python 3.13
@@ -40,6 +25,4 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
       - name: Test with pytest
-        env:
-          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/study_link
-        run: pytest -rs
+        run: pytest
