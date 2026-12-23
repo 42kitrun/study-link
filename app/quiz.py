@@ -25,8 +25,13 @@ class QuizQuestion(BaseModel):
     keywords: list[str]
 
 
+# SQLite stores INTEGER as a signed 64-bit value; larger ids would make
+# the database driver raise instead of returning a clean 422
+MAX_CARD_ID = 2**63 - 1
+
+
 class AnswerIn(BaseModel):
-    card_id: int = Field(gt=0)
+    card_id: int = Field(gt=0, le=MAX_CARD_ID)
     answer: str = Field(max_length=200)
 
 

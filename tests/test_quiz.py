@@ -89,6 +89,13 @@ def test_unknown_card_is_404_and_not_recorded(client, engine):
     assert reviews(engine) == []
 
 
+def test_card_id_out_of_range_is_422_and_not_recorded(client, engine):
+    response = client.post("/quiz/answer", json={"card_id": 2**63, "answer": "anything"})
+
+    assert response.status_code == 422
+    assert reviews(engine) == []
+
+
 def test_empty_database_has_no_question(engine):
     client = make_client(engine)
 
