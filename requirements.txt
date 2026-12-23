@@ -1,4 +1,4 @@
 fastapi
 uvicorn[standard]
 pydantic>=2.14.4
-sqlalchemy>=2.0,<3
+sqlalchemy>=2.1.10,<3
